@@ -27,3 +27,4 @@ WHERE fa.status_justificativa = 'sem_justificativa'
         WHERE ab.id_falta = fa.id_falta
     )
 ORDER BY fa.data_falta DESC;
+-- ------------------------------------------------------------
