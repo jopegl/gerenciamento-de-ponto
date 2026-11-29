@@ -28,3 +28,19 @@ WHERE fa.status_justificativa = 'sem_justificativa'
     )
 ORDER BY fa.data_falta DESC;
 -- ------------------------------------------------------------
+SELECT f.id_funcionario,
+    f.nome
+FROM Funcionario f
+WHERE NOT EXISTS (
+        SELECT 1
+        FROM Ponto dia
+        WHERE dia.data_registro BETWEEN '2025-03-10' AND '2025-03-14'
+            AND NOT EXISTS (
+                SELECT 1
+                FROM Ponto p
+                WHERE p.id_funcionario = f.id_funcionario
+                    AND p.data_registro = dia.data_registro
+                    AND p.minutos_atraso = 0
+            )
+    )
+ORDER BY f.nome;
