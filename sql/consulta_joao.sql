@@ -1,0 +1,17 @@
+SELECT f.id_funcionario,
+    f.nome,
+    d.nome_departamento,
+    c.nome_cargo,
+    COUNT(fa.status_justificativa) AS qtd_faltas
+FROM Funcionario f
+    INNER JOIN Cargo c ON c.id_cargo = f.id_cargo
+    INNER JOIN Departamento d ON d.id_departamento = f.id_departamento
+    INNER JOIN Falta fa ON fa.id_funcionario = f.id_funcionario
+WHERE fa.status_justificativa = 'sem_justificativa'
+GROUP BY f.id_funcionario,
+    f.nome,
+    d.nome_departamento,
+    c.nome_cargo
+HAVING COUNT(fa.status_justificativa) >= 2
+ORDER BY qtd_faltas DESC,
+    f.nome ASC;
