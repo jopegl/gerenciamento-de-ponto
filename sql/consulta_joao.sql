@@ -15,3 +15,15 @@ GROUP BY f.id_funcionario,
 HAVING COUNT(fa.status_justificativa) >= 2
 ORDER BY qtd_faltas DESC,
     f.nome ASC;
+-- ------------------------------------------------------------    
+SELECT f.nome,
+    fa.data_falta
+FROM Falta fa
+    INNER JOIN Funcionario f ON fa.id_funcionario = f.id_funcionario
+WHERE fa.status_justificativa = 'sem_justificativa'
+    AND NOT EXISTS (
+        SELECT 1
+        FROM Abona ab
+        WHERE ab.id_falta = fa.id_falta
+    )
+ORDER BY fa.data_falta DESC;
