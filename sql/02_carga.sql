@@ -648,33 +648,6 @@ SELECT CASE
     (g % 2 = 0) AS lida,
     ((g - 1) % 950) + 1 AS id_funcionario
 FROM generate_series(1, 5000) AS g;
----------------------------------------------------------------------
--- Dados extras: Consulta 10 (funcionários com 2+ faltas sem justificativa)
----------------------------------------------------------------------
-INSERT INTO Falta (
-        data_falta,
-        status_justificativa,
-        id_funcionario,
-        id_gerente
-    )
-VALUES ('2024-12-16', 'sem_justificativa', 143, 1),
-    ('2024-12-19', 'sem_justificativa', 143, 1),
-    ('2024-12-09', 'sem_justificativa', 270, 2);
----------------------------------------------------------------------
--- Dados extras: Consulta 8 (escala de segunda-feira sem funcionário vinculado)
----------------------------------------------------------------------
-INSERT INTO Escala_Trabalho (
-        descricao,
-        dia_semana,
-        horario_entrada,
-        horario_saida
-    )
-VALUES (
-        'Meio período 13h-17h - Segunda',
-        1,
-        '13:00:00',
-        '17:00:00'
-    );
 COMMIT;
 -- Atualiza as estatísticas do otimizador de consultas após a carga em massa
 ANALYZE;

@@ -73,25 +73,20 @@ SELECT f.id_funcionario,
 FROM Gerente_RH g
     INNER JOIN Funcionario f ON (f.id_funcionario = g.id_funcionario);
 -------------------------------------------------------------------------------------
--- Consulta 10: Lista os funcionários com duas ou mais faltas sem justificativa, mostrando
--- o departamento, o cargo e a quantidade dessas faltas, do maior número para o menor.
-SELECT f.id_funcionario,
-    f.nome,
-    d.nome_departamento,
+-- Consulta 10: Cargos com mais de 20 faltas sem justificativa, mostrando
+-- a quantidade dessas faltas, do maior número para o menor.
+SELECT c.id_cargo,
     c.nome_cargo,
-    COUNT(fa.status_justificativa) AS qtd_faltas
-FROM Funcionario f
+    COUNT(fa.id_falta) AS qtd_faltas_sem_justificativa
+FROM Falta fa
+    INNER JOIN Funcionario f ON f.id_funcionario = fa.id_funcionario
     INNER JOIN Cargo c ON c.id_cargo = f.id_cargo
-    INNER JOIN Departamento d ON d.id_departamento = f.id_departamento
-    INNER JOIN Falta fa ON fa.id_funcionario = f.id_funcionario
 WHERE fa.status_justificativa = 'sem_justificativa'
-GROUP BY f.id_funcionario,
-    f.nome,
-    d.nome_departamento,
+GROUP BY c.id_cargo,
     c.nome_cargo
-HAVING COUNT(fa.status_justificativa) >= 2
-ORDER BY qtd_faltas DESC,
-    f.nome ASC;
+HAVING COUNT(fa.id_falta) > 20
+ORDER BY qtd_faltas_sem_justificativa DESC,
+    c.nome_cargo ASC;
 -------------------------------------------------------------------------------------
 -- Consulta 11: Lista o nome do funcionário e a data de cada falta sem justificativa
 -- que ainda não foi incluída em nenhum pedido de abono, da mais recente para a mais antiga.
