@@ -1,17 +1,21 @@
--- Consulta 1: Nome do funcionário e nome do seu cargo.
--- Pergunta: "Qual é o nome de cada funcionário e o nome do seu cargo?"
+-- Consulta 1: Nome e e-mail dos funcionários que ocupam o cargo de Gerente de RH.
 SELECT f.nome,
-    c.nome_cargo
+    f.email
 FROM Funcionario f
-    INNER JOIN Cargo c ON (f.id_cargo = c.id_cargo);
+    INNER JOIN Cargo c ON (f.id_cargo = c.id_cargo)
+WHERE c.nome_cargo = 'Gerente de RH';
+
 -------------------------------------------------------------------------------------
--- Consulta 2: Nome do funcionário e data dos seus registros de ponto.
--- Pergunta: "Qual é o nome de cada funcionário e as datas dos seus registros de ponto?"
+
+-- Consulta 2: Funcionários que chegaram com mais de 15 minutos de atraso em 10/03/2025.
 SELECT f.nome,
-    p.data_registro
+    p.minutos_atraso
 FROM Funcionario f,
     Ponto p
-WHERE (f.id_funcionario = p.id_funcionario);
+WHERE (f.id_funcionario = p.id_funcionario)
+    AND p.data_registro = '2025-03-10'
+    AND p.minutos_atraso > 15;
+
 -------------------------------------------------------------------------------------
 -- Consulta 3: Nome dos funcionários que possuem pelo menos um registro de ponto.
 -- Pergunta: "Quais funcionários possuem pelo menos um registro de ponto?"
@@ -23,13 +27,14 @@ WHERE EXISTS (
         WHERE p.id_funcionario = f.id_funcionario
     );
 -------------------------------------------------------------------------------------
--- Consulta 4: Nome do funcionário e nome do departamento em que trabalha.
--- Pergunta: "Qual é o nome de cada funcionário e o nome do departamento em que trabalha?"
--- Técnica: junção com USING (coluna id_departamento, comum às duas tabelas).
+
+-- Consulta 4: Funcionários desligados (inativos) e o departamento em que trabalhavam.
 SELECT f.nome,
     d.nome_departamento
 FROM Funcionario f
-    JOIN Departamento d USING (id_departamento);
+    INNER JOIN Departamento d ON (f.id_departamento = d.id_departamento)
+WHERE f.status_funcionario = 'inativo';
+
 -------------------------------------------------------------------------------------
 -- Consulta 5: Nomes e e-mails de todos os funcionários do sexo feminino
 -- cadastrados no sistema e que tenham recebido ao menos uma notificação.
