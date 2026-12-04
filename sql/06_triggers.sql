@@ -128,8 +128,8 @@ BEGIN
     total_carga := horas_atuais + horas_nova_esc;
 
     IF total_carga > 50 THEN
-        RAISE EXCEPTION 'Carga horaria excedida: total de %h ultrapassa o limite de 50h',
-            ROUND(total_carga, 2);
+        RAISE EXCEPTION 'RN12: a carga horária semanal do funcionário % passaria a ser de %h, acima do limite de 50h.',
+            NEW.id_funcionario, ROUND(total_carga, 2);
     END IF;
 
     RETURN NEW;
@@ -137,7 +137,7 @@ END;
 $$;
 
 CREATE OR REPLACE TRIGGER alertaExcessoCargaHoraria
-    BEFORE INSERT OR UPDATE ON Cumpre
+    BEFORE INSERT OR UPDATE OR DELETE ON Cumpre
     FOR EACH ROW
     EXECUTE FUNCTION verificaCargaHoraria();
 
@@ -163,13 +163,8 @@ BEGIN
     )
     INTO conflito_existe;
 
-    IF conflito_existe THEN
-        RAISE EXCEPTION 'Ja existe um periodo de ausencia registrado para o funcionario % entre % e % que conflita com % a %',
-            NEW.id_funcionario,
-            NEW.data_inicio,
-            NEW.data_fim,
-            NEW.data_inicio,
-            NEW.data_fim;
+    IF conflito_existe THEN RAISE EXCEPTION 'RN14: o período de % a % se sobrepõe a outro período de ausência já registrado para o funcionário %.',
+            NEW.data_inicio, NEW.data_fim, NEW.id_funcionario;
     END IF;
 
     RETURN NEW;
@@ -294,10 +289,3 @@ BEGIN;
 INSERT INTO Periodo_Ausencia (tipo, data_inicio, data_fim, id_funcionario)
 VALUES ('folga', '2026-02-02', '2026-02-03', 3);
 ROLLBACK;
- 
-
-
-
-
-
-
