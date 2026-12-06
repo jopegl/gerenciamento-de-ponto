@@ -35,19 +35,21 @@ DETAIL:  Failing row contains (1, 2025-01-06, 07:56:00, 17:00:00, -10, 1).
 */
 
 
--- ----------------------------------------------------------------------------------------------------- 
+-- -----------------------------------------------------------------------------------------------------
 -- TESTE 03: VERIFICAÇÃO DE PAUSA
 -- REGRA: A pausa deve terminar depois de começar.
 -- RESTRIÇÃO DDL: ck_pausa_horario (CHECK na tabela Pausa)
 -- OPERAÇÃO: INSERT
 -- RESULTADO ESPERADO: O SGBD deve barrar a inserção com erro de violação de CHECK.
+-- Observação: usa o ponto 237491, que está em aberto e tem entrada às 08:10, para que
+-- os gatilhos da RN09 e da RN11 deixem a inserção passar e o CHECK seja avaliado.
 -- -----------------------------------------------------------------------------------------------------
 INSERT INTO Pausa (hora_inicio, hora_fim, id_registro)
-VALUES ('13:00:00', '12:00:00', 1);
+VALUES ('13:00:00', '12:00:00', 237491);
 
 /* MENSAGEM REAL RETORNADA PELO SGBD:
 ERROR:  new row for relation "pausa" violates check constraint "ck_pausa_horario"
-DETAIL:  Failing row contains (99641, 13:00:00, 12:00:00, 1).
+DETAIL:  Failing row contains (100001, 13:00:00, 12:00:00, 237491).
 */
 
 
