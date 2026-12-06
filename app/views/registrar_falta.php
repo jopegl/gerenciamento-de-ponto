@@ -1,4 +1,10 @@
-<h2>Registrar falta</h2>
+<div class="acoes" style="justify-content: space-between; margin-bottom: 12px;">
+    <h2 style="margin: 0;">Registrar Falta (RF06)</h2>
+    <div class="acoes">
+        <a href="?pagina=consultar" class="btn btn-sec btn-pq">Consultar faltas</a>
+        <a href="?pagina=exportar_faltas" class="btn btn-sec btn-pq">Exportar CSV (RF07)</a>
+    </div>
+</div>
 
 <?php if ($erro): ?>
     <div class="alerta erro"><?= e($erro) ?></div>

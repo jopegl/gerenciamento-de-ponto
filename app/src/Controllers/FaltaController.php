@@ -7,12 +7,11 @@ class FaltaController extends Controller
     private const DATA_INVALIDA           = 'Informe uma data válida.';
     private const GERENTE_NAO_SELECIONADO = 'Selecione o gerente de RH responsável pelo registro.';
 
-
-    // Tela de inserção
-
+    // Tela de inserção (RF06)
     public function registrar(): void
     {
-        $dados = $this->formularioVazio();
+        $usuario = Auth::exigirPerfil('gerente_rh', 'admin');
+        $dados = $this->formularioVazio((string) $usuario['id_funcionario']);
         $erro = null;
         $sucesso = null;
 
@@ -30,7 +29,64 @@ class FaltaController extends Controller
         ]);
     }
 
-    // Devolve [erro, sucesso]: só um dos dois vem preenchido.
+    // Tela de consulta (RF03 / RH)
+    public function consultar(): void
+    {
+        Auth::exigirPerfil('gerente_rh', 'admin');
+        $cpf = $this->somenteDigitos($_GET['cpf'] ?? '');
+        $erro = null;
+        $funcionario = null;
+        $faltas = [];
+
+        if ($cpf !== '') {
+            [$erro, $funcionario, $faltas] = $this->consultarPorCpf($cpf);
+        }
+
+        $this->render('consultar_faltas', [
+            'titulo'      => 'Consultar faltas',
+            'cpf'         => $cpf,
+            'funcionario' => $funcionario,
+            'faltas'      => $faltas,
+            'erro'        => $erro,
+        ]);
+    }
+
+    // Exportar planilha CSV com todas as faltas (RF07)
+    public function exportarCsv(): void
+    {
+        Auth::exigirPerfil('gerente_rh', 'admin');
+
+        $sql = "SELECT fa.id_falta, f.cpf, f.nome AS funcionario, d.nome_departamento,
+                       fa.data_falta, fa.status_justificativa, g.nome AS gerente
+                FROM Falta fa
+                INNER JOIN Funcionario f ON f.id_funcionario = fa.id_funcionario
+                INNER JOIN Departamento d ON d.id_departamento = f.id_departamento
+                INNER JOIN Funcionario g ON g.id_funcionario = fa.id_gerente
+                ORDER BY fa.data_falta DESC, f.nome ASC";
+        $linhas = Database::conexao()->query($sql)->fetchAll();
+
+        header('Content-Type: text/csv; charset=utf-8');
+        header('Content-Disposition: attachment; filename="faltas.csv"');
+
+        $saida = fopen('php://output', 'w');
+        fwrite($saida, "\xEF\xBB\xBF"); // BOM UTF-8 para abrir acentos no Excel
+        fputcsv($saida, ['ID', 'CPF', 'Funcionário', 'Departamento', 'Data da Falta', 'Situação', 'Registrada por'], ';');
+
+        foreach ($linhas as $linha) {
+            fputcsv($saida, [
+                $linha['id_falta'],
+                $linha['cpf'],
+                $linha['funcionario'],
+                $linha['nome_departamento'],
+                $linha['data_falta'],
+                $linha['status_justificativa'],
+                $linha['gerente'],
+            ], ';');
+        }
+        fclose($saida);
+        exit;
+    }
+
     private function salvarFalta(array $dados): array
     {
         $erro = $this->validar($dados);
@@ -43,12 +99,28 @@ class FaltaController extends Controller
             return [self::FUNCIONARIO_NAO_ACHADO, null];
         }
 
+        $idFunc = (int) $funcionario['id_funcionario'];
+        $idGerente = (int) $dados['id_gerente'];
+
         try {
             QueryBuilder::tabela('Falta')->insert([
                 'data_falta'     => $dados['data_falta'],
-                'id_funcionario' => $funcionario['id_funcionario'],
-                'id_gerente'     => (int) $dados['id_gerente'],
+                'id_funcionario' => $idFunc,
+                'id_gerente'     => $idGerente,
             ]);
+
+            // Notifica funcionário sobre a falta registrada (RF10)
+            QueryBuilder::tabela('Notificacao')->insert([
+                'tipo'           => 'falta',
+                'mensagem'       => sprintf(
+                    'Foi registrada uma falta em %s. Você tem até 2 dias úteis para justificar.',
+                    $this->formatarData($dados['data_falta'])
+                ),
+                'id_funcionario' => $idFunc,
+            ]);
+
+            // RN05 / RF11: alerta crítico se acumular > 3 faltas no mesmo mês
+            $this->verificarLimiteMensal($idFunc, $funcionario['nome'], $dados['data_falta'], $idGerente);
         } catch (PDOException $e) {
             return [$this->traduzirErroBanco($e), null];
         }
@@ -61,12 +133,38 @@ class FaltaController extends Controller
         return [null, $sucesso];
     }
 
-    private function formularioVazio(): array
+    private function verificarLimiteMensal(int $idFunc, string $nomeFunc, string $dataFalta, int $idGerente): void
+    {
+        $inicioMes = date('Y-m-01', strtotime($dataFalta));
+        $fimMes = date('Y-m-t', strtotime($dataFalta));
+
+        $sql = "SELECT COUNT(*) FROM Falta
+                WHERE id_funcionario = :id
+                  AND data_falta BETWEEN :ini AND :fim";
+        $stmt = Database::conexao()->prepare($sql);
+        $stmt->execute([':id' => $idFunc, ':ini' => $inicioMes, ':fim' => $fimMes]);
+        $qtd = (int) $stmt->fetchColumn();
+
+        if ($qtd > 3) {
+            QueryBuilder::tabela('Notificacao')->insert([
+                'tipo'           => 'limite_faltas',
+                'mensagem'       => sprintf(
+                    'ALERTA CRÍTICO (RN05): %s acumulou %d faltas em %s.',
+                    $nomeFunc,
+                    $qtd,
+                    date('m/Y', strtotime($dataFalta))
+                ),
+                'id_funcionario' => $idGerente,
+            ]);
+        }
+    }
+
+    private function formularioVazio(string $idGerentePadrao): array
     {
         return [
             'cpf'        => '',
             'data_falta' => date('Y-m-d'),
-            'id_gerente' => '',
+            'id_gerente' => $idGerentePadrao,
         ];
     }
 
@@ -93,29 +191,6 @@ class FaltaController extends Controller
         return null;
     }
 
-    // Tela de consulta
-
-    public function consultar(): void
-    {
-        $cpf = $this->somenteDigitos($_GET['cpf'] ?? '');
-        $erro = null;
-        $funcionario = null;
-        $faltas = [];
-
-        if ($cpf !== '') {
-            [$erro, $funcionario, $faltas] = $this->consultarPorCpf($cpf);
-        }
-
-        $this->render('consultar_faltas', [
-            'titulo'      => 'Consultar faltas',
-            'cpf'         => $cpf,
-            'funcionario' => $funcionario,
-            'faltas'      => $faltas,
-            'erro'        => $erro,
-        ]);
-    }
-
-    // Devolve [erro, funcionario, faltas].
     private function consultarPorCpf(string $cpf): array
     {
         if (!$this->cpfValido($cpf)) {
@@ -127,10 +202,8 @@ class FaltaController extends Controller
             return [self::FUNCIONARIO_NAO_ACHADO, null, []];
         }
 
-        return [null, $funcionario, $this->listarFaltas($funcionario['id_funcionario'])];
+        return [null, $funcionario, $this->listarFaltas((int) $funcionario['id_funcionario'])];
     }
-
-    // Acesso ao banco
 
     private function buscarFuncionarioPorCpf(string $cpf): ?array
     {
@@ -157,12 +230,10 @@ class FaltaController extends Controller
         return QueryBuilder::tabela('Gerente_RH g')
             ->join('Funcionario f', 'f.id_funcionario', 'g.id_funcionario')
             ->select('g.id_funcionario', 'f.nome')
+            ->where('f.status_funcionario', '=', 'ativo')
             ->orderBy('f.nome')
             ->get();
     }
-
-
-    // Validações
 
     private function cpfValido(string $cpf): bool
     {
