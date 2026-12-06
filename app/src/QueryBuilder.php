@@ -9,6 +9,7 @@ class QueryBuilder
     private array $joins = [];
     private array $condicoes = [];
     private array $ordem = [];
+    private ?int $limite = null;
     private array $parametros = [];
 
     private function __construct(string $tabela)
@@ -33,6 +34,12 @@ class QueryBuilder
         return $this;
     }
 
+    public function leftJoin(string $tabela, string $colunaEsquerda, string $colunaDireita): self
+    {
+        $this->joins[] = "LEFT JOIN $tabela ON $colunaEsquerda = $colunaDireita";
+        return $this;
+    }
+
     public function where(string $coluna, string $operador, mixed $valor): self
     {
         $parametro = ':p' . count($this->parametros);
@@ -41,10 +48,22 @@ class QueryBuilder
         return $this;
     }
 
+    public function whereNull(string $coluna): self
+    {
+        $this->condicoes[] = "$coluna IS NULL";
+        return $this;
+    }
+
     public function orderBy(string $coluna, string $direcao = 'ASC'): self
     {
         $direcao = strtoupper($direcao) === 'DESC' ? 'DESC' : 'ASC';
         $this->ordem[] = "$coluna $direcao";
+        return $this;
+    }
+
+    public function limit(int $limite): self
+    {
+        $this->limite = max(1, $limite);
         return $this;
     }
 
@@ -59,6 +78,9 @@ class QueryBuilder
         }
         if ($this->ordem) {
             $sql .= ' ORDER BY ' . implode(', ', $this->ordem);
+        }
+        if ($this->limite !== null) {
+            $sql .= ' LIMIT ' . $this->limite;
         }
         return $sql;
     }
@@ -93,5 +115,50 @@ class QueryBuilder
         $comando = Database::conexao()->prepare($sql);
         $comando->execute(array_combine($parametros, array_values($dados)));
         return $comando->fetch();
+    }
+
+    // Executa um UPDATE usando as condições WHERE já definidas.
+    public function update(array $dados): int
+    {
+        if (!$this->condicoes) {
+            throw new LogicException('UPDATE sem WHERE não permitido.');
+        }
+
+        $sets = [];
+        $params = $this->parametros;
+        foreach ($dados as $coluna => $valor) {
+            $param = ':u_' . $coluna;
+            $sets[] = "$coluna = $param";
+            $params[$param] = $valor;
+        }
+
+        $sql = sprintf(
+            'UPDATE %s SET %s WHERE %s',
+            $this->tabela,
+            implode(', ', $sets),
+            implode(' AND ', $this->condicoes)
+        );
+
+        $comando = Database::conexao()->prepare($sql);
+        $comando->execute($params);
+        return $comando->rowCount();
+    }
+
+    // Executa um DELETE usando as condições WHERE já definidas.
+    public function delete(): int
+    {
+        if (!$this->condicoes) {
+            throw new LogicException('DELETE sem WHERE não permitido.');
+        }
+
+        $sql = sprintf(
+            'DELETE FROM %s WHERE %s',
+            $this->tabela,
+            implode(' AND ', $this->condicoes)
+        );
+
+        $comando = Database::conexao()->prepare($sql);
+        $comando->execute($this->parametros);
+        return $comando->rowCount();
     }
 }
