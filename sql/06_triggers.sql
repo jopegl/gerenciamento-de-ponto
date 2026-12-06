@@ -1,4 +1,5 @@
--- RN 07
+-- RN 07: uma falta ou um ponto não pode estar em duas solicitações pendentes.
+-- Gatilho porque a falta/ponto e o status do pedido ficam em tabelas diferentes (CHECK só vê a própria linha).
 
 -- Abono de falta: a mesma falta não pode estar em outro pedido pendente
 CREATE OR REPLACE FUNCTION verificar_falta_pendente() RETURNS TRIGGER LANGUAGE plpgsql AS $$
@@ -43,7 +44,8 @@ CREATE OR REPLACE TRIGGER trg_justificativa_ponto_pendente
 BEFORE INSERT ON Justificativa_Atraso
 FOR EACH ROW EXECUTE FUNCTION verificar_ponto_pendente();
 
--- RN 09
+-- RN 09: a pausa só pode ser criada se o ponto estiver em aberto (hora_saida nula).
+-- Gatilho porque depende do estado de outra tabela (Ponto); a FK só garante que o ponto existe.
 
 CREATE OR REPLACE FUNCTION registrar_pausa_func() RETURNS TRIGGER LANGUAGE plpgsql AS $$ 
 BEGIN
@@ -62,7 +64,8 @@ $$;
 CREATE OR REPLACE TRIGGER restricao_pausa_funcionario BEFORE 
 INSERT ON Pausa for each row execute function registrar_pausa_func();
 
--- RN 11
+-- RN 11: a pausa não pode começar antes da hora de entrada do ponto.
+-- Gatilho porque compara Pausa.hora_inicio com Ponto.hora_entrada (CHECK não acessa outra tabela).
 
 CREATE OR REPLACE FUNCTION registrar_pausa_horario() RETURNS TRIGGER LANGUAGE plpgsql AS $$ 
 BEGIN 
@@ -80,7 +83,8 @@ CREATE OR REPLACE TRIGGER restricao_pausa_horario BEFORE
 INSERT ON Pausa for each row execute function registrar_pausa_horario();
 
 
--- RN 12
+-- RN 12: a soma das escalas do funcionário deve ser maior que 0 e no máximo 50h semanais.
+-- Gatilho porque soma várias linhas de Cumpre com Escala_Trabalho; o DELETE impede ficar sem escala.
 
 CREATE OR REPLACE FUNCTION verificaCargaHoraria()
 RETURNS trigger
@@ -143,7 +147,8 @@ CREATE OR REPLACE TRIGGER alertaExcessoCargaHoraria
 
 
 
--- RN 14
+-- RN 14: períodos de ausência do mesmo funcionário não podem se sobrepor.
+-- Gatilho porque compara a linha com outras da tabela (alternativa declarativa: EXCLUDE com btree_gist).
 
 CREATE OR REPLACE FUNCTION verificaSobreposicaoPeriodoAusencia()
 RETURNS trigger
