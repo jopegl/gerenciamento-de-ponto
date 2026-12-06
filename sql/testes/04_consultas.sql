@@ -4,9 +4,7 @@ SELECT f.nome,
 FROM Funcionario f
     INNER JOIN Cargo c ON (f.id_cargo = c.id_cargo)
 WHERE c.nome_cargo = 'Gerente de RH';
-
 -------------------------------------------------------------------------------------
-
 -- Consulta 2: Funcionários que chegaram com mais de 15 minutos de atraso em 10/03/2025.
 SELECT f.nome,
     p.minutos_atraso
@@ -15,7 +13,6 @@ FROM Funcionario f,
 WHERE (f.id_funcionario = p.id_funcionario)
     AND p.data_registro = '2025-03-10'
     AND p.minutos_atraso > 15;
-
 -------------------------------------------------------------------------------------
 -- Consulta 3: Nome dos funcionários que possuem pelo menos um registro de ponto.
 -- Pergunta: "Quais funcionários possuem pelo menos um registro de ponto?"
@@ -27,14 +24,12 @@ WHERE EXISTS (
         WHERE p.id_funcionario = f.id_funcionario
     );
 -------------------------------------------------------------------------------------
-
 -- Consulta 4: Funcionários desligados (inativos) e o departamento em que trabalhavam.
 SELECT f.nome,
     d.nome_departamento
 FROM Funcionario f
-    INNER JOIN Departamento d ON (f.id_departamento = d.id_departamento)
+    JOIN Departamento d USING (id_departamento)
 WHERE f.status_funcionario = 'inativo';
-
 -------------------------------------------------------------------------------------
 -- Consulta 5: Nomes e e-mails de todos os funcionários do sexo feminino
 -- cadastrados no sistema e que tenham recebido ao menos uma notificação.
