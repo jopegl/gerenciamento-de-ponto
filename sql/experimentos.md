@@ -13,10 +13,10 @@ O índice avaliado foi o `idx_ponto_data_atraso` (`B-tree` composto em `Ponto (d
 
 ## Tabela Consolidada de Resultados
 
-| Consulta | Linhas na tabela | Tempo sem índice | Tempo com índice | Operação antes | Operação depois |
-| :--- | :---: | :---: | :---: | :--- | :--- |
-| **Consulta 2** | 237.500 | `18.910 ms` | `3.654 ms` | `Parallel Seq Scan on ponto p` | `Index Scan using idx_ponto_data_atraso on ponto p` |
-| **Consulta 12** | 237.500 | `2173.156 ms` | `2465.420 ms` | `Parallel Seq Scan on ponto dia` | `Bitmap Heap Scan on ponto dia` (`Bitmap Index Scan on idx_ponto_data_atraso`) |
+| Consulta        | Linhas na tabela | Tempo sem índice | Tempo com índice | Operação antes                   | Operação depois                                                                |
+| :-------------- | :--------------: | :--------------: | :--------------: | :------------------------------- | :----------------------------------------------------------------------------- |
+| **Consulta 2**  |     237.500      |   `18.910 ms`    |    `3.654 ms`    | `Parallel Seq Scan on ponto p`   | `Index Scan using idx_ponto_data_atraso on ponto p`                            |
+| **Consulta 12** |     237.500      |  `2173.156 ms`   |  `2465.420 ms`   | `Parallel Seq Scan on ponto dia` | `Bitmap Heap Scan on ponto dia` (`Bitmap Index Scan on idx_ponto_data_atraso`) |
 
 ---
 
@@ -158,5 +158,77 @@ ORDER BY f.nome;
 - **Mudança no plano:** Na leitura dos dias do intervalo (`Ponto dia`), o otimizador substituiu o `Parallel Seq Scan on ponto dia` + `Gather` (que descartava `116.375` linhas por worker) por **`Bitmap Index Scan on idx_ponto_data_atraso`** combinado com **`Bitmap Heap Scan on ponto dia`**, lendo apenas `36` blocos de heap. O custo estimado dessa subárvore caiu de `5228.39` para `1870.38`.
 - **Custo estimado × tempo real:** Apesar da melhora na varredura de `Ponto dia`, o custo total permaneceu muito alto (`16.323.450,51` antes e `17.939.226,15` depois) e o tempo real ficou no mesmo patamar (`2173.156 ms` antes × `2465.420 ms` depois). Isso ocorre porque o gargalo dominante da Consulta 12 não está no filtro de `data_registro`, e sim no **`Nested Loop Anti Join` com `hashed SubPlan 2`**:
   1. `Ponto dia` retorna todas as `4.750` linhas do intervalo de 5 dias (sem `DISTINCT`), fazendo o `Materialize` repetir comparações no `Nested Loop Anti Join` para os `1.000` funcionários (`722.000` linhas descartadas no `Join Filter`).
-  2. O `SubPlan 2` faz `Seq Scan on ponto p` filtrando `minutos_atraso = 0` (cerca de 24% da tabela, `57.000` linhas), caso em que a varredura sequencial já é mais vantajosa que um índice.
+  2. O `SubPlan 2` faz `Seq Scan on ponto p` filtrando `minutos_atraso = 0`. O `idx_ponto_data_atraso` não ajuda nessa etapa porque começa por `data_registro`, e esse filtro não restringe a data: num índice B-tree composto, só a coluna inicial permite localizar diretamente as entradas. Além disso, o filtro seleciona cerca de 24% da tabela (`57.000` linhas), proporção em que a varredura sequencial já seria mais vantajosa do que um índice.
 - Portanto, o experimento confirma tanto o benefício do índice na etapa de seleção por faixa de datas (`Seq Scan` → `Bitmap Heap Scan`) quanto o fato de que, em consultas de divisão relacional com `NOT EXISTS` aninhado, a estrutura da consulta pesa mais no tempo total do que apenas a indexação da tabela.
+
+---
+
+## Caso em que o índice criado não é usado — `idx_falta_status_data` na Consulta 10
+
+O índice `idx_falta_status_data` foi criado em `Falta (status_justificativa, data_falta DESC)` para beneficiar as Consultas 10 e 11, que filtram por `status_justificativa = 'sem_justificativa'`. Mesmo com o índice criado e as estatísticas atualizadas (`ANALYZE`), o otimizador **não o utiliza**.
+
+```sql
+SELECT c.id_cargo,
+    c.nome_cargo,
+    COUNT(fa.id_falta) AS qtd_faltas_sem_justificativa
+FROM Falta fa
+    INNER JOIN Funcionario f ON f.id_funcionario = fa.id_funcionario
+    INNER JOIN Cargo c ON c.id_cargo = f.id_cargo
+WHERE fa.status_justificativa = 'sem_justificativa'
+GROUP BY c.id_cargo,
+    c.nome_cargo
+HAVING COUNT(fa.id_falta) > 20
+ORDER BY qtd_faltas_sem_justificativa DESC,
+    c.nome_cargo ASC;
+```
+
+### Saída do `EXPLAIN ANALYZE` — com o índice criado
+
+```text
+ Sort  (cost=44.53..44.54 rows=3 width=30) (actual time=0.263..0.265 rows=3 loops=1)
+   Sort Key: (count(fa.id_falta)) DESC, c.nome_cargo
+   Sort Method: quicksort  Memory: 25kB
+   ->  HashAggregate  (cost=44.38..44.51 rows=3 width=30) (actual time=0.244..0.246 rows=3 loops=1)
+         Group Key: c.id_cargo
+         Filter: (count(fa.id_falta) > 20)
+         Batches: 1  Memory Usage: 24kB
+         Rows Removed by Filter: 7
+         ->  Hash Join  (cost=14.42..43.55 rows=167 width=26) (actual time=0.081..0.222 rows=167 loops=1)
+               Hash Cond: (f.id_cargo = c.id_cargo)
+               ->  Merge Join  (cost=13.19..41.70 rows=167 width=8) (actual time=0.057..0.180 rows=167 loops=1)
+                     Merge Cond: (f.id_funcionario = fa.id_funcionario)
+                     ->  Index Scan using pk_funcionario on funcionario f  (cost=0.28..84.44 rows=1000 width=8) (actual time=0.005..0.084 rows=301 loops=1)
+                     ->  Sort  (cost=12.92..13.33 rows=167 width=8) (actual time=0.048..0.054 rows=167 loops=1)
+                           Sort Key: fa.id_funcionario
+                           Sort Method: quicksort  Memory: 30kB
+                           ->  Seq Scan on falta fa  (cost=0.00..6.75 rows=167 width=8) (actual time=0.005..0.025 rows=167 loops=1)
+                                 Filter: ((status_justificativa)::text = 'sem_justificativa'::text)
+                                 Rows Removed by Filter: 133
+               ->  Hash  (cost=1.10..1.10 rows=10 width=22) (actual time=0.013..0.013 rows=10 loops=1)
+                     Buckets: 1024  Batches: 1  Memory Usage: 9kB
+                     ->  Seq Scan on cargo c  (cost=0.00..1.10 rows=10 width=22) (actual time=0.004..0.005 rows=10 loops=1)
+ Planning Time: 0.726 ms
+ Execution Time: 0.376 ms
+```
+
+### Comparação com o uso forçado do índice
+
+Para comparar os custos, o acesso à tabela `Falta` foi analisado com e sem a varredura sequencial habilitada:
+
+```text
+-- Plano escolhido pelo otimizador
+ Seq Scan on falta fa  (cost=0.00..6.75 rows=167 width=29)
+   Filter: ((status_justificativa)::text = 'sem_justificativa'::text)
+
+-- Com SET enable_seqscan = off (índice forçado)
+ Bitmap Heap Scan on falta fa  (cost=9.44..14.53 rows=167 width=29)
+   Recheck Cond: ((status_justificativa)::text = 'sem_justificativa'::text)
+   ->  Bitmap Index Scan on idx_falta_status_data  (cost=0.00..9.40 rows=167 width=0)
+         Index Cond: ((status_justificativa)::text = 'sem_justificativa'::text)
+```
+
+### Análise
+
+- **Por que o índice não é usado:** a tabela `Falta` tem apenas **300 linhas, armazenadas em 3 páginas**, e o filtro `status_justificativa = 'sem_justificativa'` seleciona **167 delas (cerca de 56%)**. Nessas condições, ler as 3 páginas em sequência (`Seq Scan`, custo estimado **6.75**) é mais barato do que percorrer o índice e depois buscar as linhas na tabela (`Bitmap Index Scan` + `Bitmap Heap Scan`, custo estimado **14.53**, mais que o dobro).
+- **Custo estimado × tempo real:** o otimizador escolhe o plano de menor custo estimado. Como a consulta inteira executa em **0,376 ms**, não há ganho possível com o índice nessa base: o custo de manter e consultar o índice supera o de ler a tabela inteira.
+- **Conclusão:** índices trazem ganho quando a tabela é grande e o filtro é seletivo, como em `Ponto` na Consulta 2 (152 de 237.500 linhas). Em tabelas pequenas ou com filtros pouco seletivos, o PostgreSQL ignora o índice, ainda que ele exista.
