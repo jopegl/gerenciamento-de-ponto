@@ -15,7 +15,7 @@ INSERT INTO Ponto (data_registro, hora_entrada, hora_saida, minutos_atraso, id_f
 VALUES ('2026-10-15', '17:00:00', '08:00:00', 0, 3);
 
 /* MENSAGEM REAL RETORNADA PELO SGBD:
-ERROR:  new row for relation "ponto" violates check constraint "ck_ponto_horario"
+psql:03_verificacao.sql:15: ERROR:  new row for relation "ponto" violates check constraint "ck_ponto_horario"
 DETAIL:  Failing row contains (237501, 2026-10-15, 17:00:00, 08:00:00, 0, 3).
 */
 
@@ -30,7 +30,7 @@ DETAIL:  Failing row contains (237501, 2026-10-15, 17:00:00, 08:00:00, 0, 3).
 UPDATE Ponto SET minutos_atraso = -10 WHERE id_registro = 1;
 
 /* MENSAGEM REAL RETORNADA PELO SGBD:
-ERROR:  new row for relation "ponto" violates check constraint "ck_ponto_minutos_atraso"
+psql:03_verificacao.sql:30: ERROR:  new row for relation "ponto" violates check constraint "ck_ponto_minutos_atraso"
 DETAIL:  Failing row contains (1, 2025-01-06, 07:56:00, 17:00:00, -10, 1).
 */
 
@@ -48,7 +48,7 @@ INSERT INTO Pausa (hora_inicio, hora_fim, id_registro)
 VALUES ('13:00:00', '12:00:00', 237491);
 
 /* MENSAGEM REAL RETORNADA PELO SGBD:
-ERROR:  new row for relation "pausa" violates check constraint "ck_pausa_horario"
+psql:03_verificacao.sql:48: ERROR:  new row for relation "pausa" violates check constraint "ck_pausa_horario"
 DETAIL:  Failing row contains (100001, 13:00:00, 12:00:00, 237491).
 */
 
@@ -64,8 +64,8 @@ INSERT INTO Escala_Trabalho (descricao, dia_semana, horario_entrada, horario_sai
 VALUES ('Escala dia Inválido', 7, '08:00:00', '17:00:00');
 
 /* MENSAGEM REAL RETORNADA PELO SGBD:
-psql:03_verificacao.sql:62: ERROR:  new row for relation "escala_trabalho" violates check constraint "ck_escala_dia_semana"
-DETAIL:  Failing row contains (12, Escala dia Inválido, 7, 08:00:00, 17:00:00).
+psql:03_verificacao.sql:64: ERROR:  new row for relation "escala_trabalho" violates check constraint "ck_escala_dia_semana"
+DETAIL:  Failing row contains (11, Escala dia Inválido, 7, 08:00:00, 17:00:00).
 */
 
 
@@ -80,8 +80,8 @@ INSERT INTO Periodo_Ausencia (tipo, data_inicio, data_fim, id_funcionario)
 VALUES ('ferias', '2026-11-20', '2026-11-10', 3);
 
 /* MENSAGEM REAL RETORNADA PELO SGBD:
-psql:03_verificacao.sql:78: ERROR:  new row for relation "periodo_ausencia" violates check constraint "ck_periodo_datas"
-DETAIL:  Failing row contains (8, ferias, 2026-11-20, 2026-11-10, 3).
+psql:03_verificacao.sql:80: ERROR:  new row for relation "periodo_ausencia" violates check constraint "ck_periodo_datas"
+DETAIL:  Failing row contains (201, ferias, 2026-11-20, 2026-11-10, 3).
 */
 
 
@@ -95,8 +95,8 @@ DETAIL:  Failing row contains (8, ferias, 2026-11-20, 2026-11-10, 3).
 UPDATE Funcionario SET id_gerente = 1 WHERE id_funcionario = 1;
 
 /* MENSAGEM REAL RETORNADA PELO SGBD:
-psql:03_verificacao.sql:93: ERROR:  new row for relation "funcionario" violates check constraint "ck_funcionario_gerente"
-DETAIL:  Failing row contains (1, 11111111111, Carlos Alberto Admin, M, admin@empresa.com, 2022-01-10, 2, 3, 1, ativo).
+psql:03_verificacao.sql:95: ERROR:  new row for relation "funcionario" violates check constraint "ck_funcionario_gerente"
+DETAIL:  Failing row contains (1, 10000000001, Ana Paula Souza, F, ana.souza@empresa.com.br, 2019-03-01, 1, 1, 1, ativo).
 */
 
 
@@ -110,8 +110,8 @@ DETAIL:  Failing row contains (1, 11111111111, Carlos Alberto Admin, M, admin@em
 UPDATE Solicitacao SET status = 'deferida', id_gerente = NULL WHERE id_solic = 1;
 
 /* MENSAGEM REAL RETORNADA PELO SGBD:
-psql:03_verificacao.sql:108: ERROR:  new row for relation "solicitacao" violates check constraint "ck_solicitacao_analise"
-DETAIL:  Failing row contains (1, 2026-09-11, deferida, Consulta odontológica de emergência, 3, null).
+psql:03_verificacao.sql:110: ERROR:  new row for relation "solicitacao" violates check constraint "ck_solicitacao_analise"
+DETAIL:  Failing row contains (1, 2025-12-20, deferida, Justificativa de atraso por problema no transporte público, 3, null).
 */
 
 
@@ -126,8 +126,8 @@ INSERT INTO Funcionario (cpf, nome, sexo, email, data_admissao, id_departamento,
 VALUES ('1234567890A', 'Teste CPF invalido', 'M', 'cpf.invalido@empresa.com', '2026-10-01', 1, 1, 2, 'ativo');
 
 /* MENSAGEM REAL RETORNADA PELO SGBD:
-psql:03_verificacao.sql:124: ERROR:  new row for relation "funcionario" violates check constraint "ck_funcionario_cpf"
-DETAIL:  Failing row contains (217, 1234567890A, Teste CPF invalido, M, cpf.invalido@empresa.com, 2026-10-01, 1, 1, 2, ativo).
+psql:03_verificacao.sql:126: ERROR:  new row for relation "funcionario" violates check constraint "ck_funcionario_cpf"
+DETAIL:  Failing row contains (1001, 1234567890A, Teste CPF invalido, M, cpf.invalido@empresa.com, 2026-10-01, 1, 1, 2, ativo).
 */
 
 
@@ -141,7 +141,7 @@ DETAIL:  Failing row contains (217, 1234567890A, Teste CPF invalido, M, cpf.inva
 INSERT INTO Gerencia_RH (id_admin, id_gerente) VALUES (1, 1);
 
 /* MENSAGEM REAL RETORNADA PELO SGBD:
-psql:03_verificacao.sql:139: ERROR:  new row for relation "gerencia_rh" violates check constraint "ck_gerencia_rh_auto"
+psql:03_verificacao.sql:141: ERROR:  new row for relation "gerencia_rh" violates check constraint "ck_gerencia_rh_auto"
 DETAIL:  Failing row contains (1, 1).
 */
 
@@ -156,8 +156,8 @@ DETAIL:  Failing row contains (1, 1).
 INSERT INTO Hora_Extra (quantidade, id_registro) VALUES (0.00, 1);
 
 /* MENSAGEM REAL RETORNADA PELO SGBD:
-psql:03_verificacao.sql:154: ERROR:  new row for relation "hora_extra" violates check constraint "ck_hora_extra_quantidade"
-DETAIL:  Failing row contains (7, 0.00, 1).
+psql:03_verificacao.sql:156: ERROR:  new row for relation "hora_extra" violates check constraint "ck_hora_extra_quantidade"
+DETAIL:  Failing row contains (23750, 0.00, 1).
 */
 
 
@@ -172,7 +172,7 @@ INSERT INTO Funcionario (cpf, nome, sexo, email, data_admissao, id_departamento,
 VALUES ('10000000001', 'Funcionario CPF Duplicado', 'M', 'email.unico@empresa.com', '2026-10-01', 1, 1, 2, 'ativo');
 
 /* MENSAGEM REAL RETORNADA PELO SGBD:
-psql:03_verificacao.sql:170: ERROR:  duplicate key value violates unique constraint "uq_funcionario_cpf"
+psql:03_verificacao.sql:172: ERROR:  duplicate key value violates unique constraint "uq_funcionario_cpf"
 DETAIL:  Key (cpf)=(10000000001) already exists.
 */
 
@@ -188,7 +188,7 @@ INSERT INTO Falta (data_falta, status_justificativa, id_funcionario, id_gerente)
 VALUES ('2026-10-16', 'pendente', 999999, 2);
 
 /* MENSAGEM REAL RETORNADA PELO SGBD:
-psql:03_verificacao.sql:186: ERROR:  insert or update on table "falta" violates foreign key constraint "fk_falta_funcionario"
+psql:03_verificacao.sql:188: ERROR:  insert or update on table "falta" violates foreign key constraint "fk_falta_funcionario"
 DETAIL:  Key (id_funcionario)=(999999) is not present in table "funcionario".
 */
 
@@ -203,7 +203,7 @@ DETAIL:  Key (id_funcionario)=(999999) is not present in table "funcionario".
 DELETE FROM Departamento WHERE id_departamento = 1;
 
 /* MENSAGEM REAL RETORNADA PELO SGBD:
-psql:03_verificacao.sql:201: ERROR:  update or delete on table "departamento" violates foreign key constraint "fk_funcionario_departamento" on table "funcionario"
+psql:03_verificacao.sql:203: ERROR:  update or delete on table "departamento" violates foreign key constraint "fk_funcionario_departamento" on table "funcionario"
 DETAIL:  Key (id_departamento)=(1) is still referenced from table "funcionario".
 */
 
@@ -219,8 +219,8 @@ INSERT INTO Funcionario (cpf, nome, sexo, email, data_admissao, id_departamento,
 VALUES ('99999999999', NULL, 'M', 'sem.nome@empresa.com', '2026-10-01', 1, 1, 2, 'ativo');
 
 /* MENSAGEM REAL RETORNADA PELO SGBD:
-psql:03_verificacao.sql:217: ERROR:  null value in column "nome" of relation "funcionario" violates not-null constraint
-DETAIL:  Failing row contains (219, 99999999999, null, M, sem.nome@empresa.com, 2026-10-01, 1, 1, 2, ativo).
+psql:03_verificacao.sql:219: ERROR:  null value in column "nome" of relation "funcionario" violates not-null constraint
+DETAIL:  Failing row contains (1003, 99999999999, null, M, sem.nome@empresa.com, 2026-10-01, 1, 1, 2, ativo).
 */
 
 
